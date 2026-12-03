@@ -1,4 +1,4 @@
-import { useCallback, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { AnimatePresence, motion } from 'framer-motion'
 import Grain from './ui/Grain'
 import ScrambleText from './ui/ScrambleText'
@@ -6,6 +6,9 @@ import TerminalStage, { type LogEntry } from './ui/TerminalStage'
 import CatLightbox from './ui/CatLightbox'
 import CatDeck from './ui/CatDeck'
 import ProjectsShowcase from './ui/ProjectsShowcase'
+import ArcadeCoinEgg from './ui/ArcadeCoinEgg'
+import Coin3D from './ui/Coin3D'
+import { playCoinSound, playKonamiSound, playStartSound } from './ui/arcadeSound'
 import { CheckIcon, CompassIcon, CopyIcon, ExperienceIcon, GithubIcon, MailIcon } from './ui/Icons'
 import { useScrollSpy } from './ui/useScrollSpy'
 import { CATS, EXPERIENCE, PROFILE, SECTIONS, STATS } from './data/profile'
@@ -183,13 +186,153 @@ function Contact({ onCopyEmail, copied }: { onCopyEmail: () => void; copied: boo
   )
 }
 
-function Footer() {
+const FOOTER_SPARKS = [
+  { id: 0, x: -22, y: -18, color: 'var(--amber)' },
+  { id: 1, x: 24, y: -16, color: 'var(--green)' },
+  { id: 2, x: -16, y: 16, color: 'var(--mint)' },
+  { id: 3, x: 20, y: 16, color: 'var(--amber)' },
+  { id: 4, x: 0, y: -26, color: 'var(--green)' },
+]
+
+function Footer({
+  credits,
+  arcadeOpen,
+  onInsertCoin,
+}: {
+  credits: number
+  arcadeOpen: boolean
+  onInsertCoin: () => void
+}) {
+  const [cursor, setCursor] = useState<{ x: number; y: number } | null>(null)
+  const [slotHovered, setSlotHovered] = useState(false)
+  const [insertBurst, setInsertBurst] = useState(0)
+  const [inserting, setInserting] = useState(false)
+  const launchTimerRef = useRef(0)
+
+  useEffect(() => {
+    return () => window.clearTimeout(launchTimerRef.current)
+  }, [])
+
+  const handleSlotClick = () => {
+    if (inserting) return
+    setInserting(true)
+    setInsertBurst((n) => n + 1)
+    playCoinSound(false)
+    onInsertCoin()
+    window.clearTimeout(launchTimerRef.current)
+    launchTimerRef.current = window.setTimeout(() => {
+      playStartSound(false)
+      window.location.assign(`${import.meta.env.BASE_URL}games/escape-bomb/index.html`)
+    }, 680)
+  }
+
+  const showCoinCursor = cursor !== null && !arcadeOpen && !inserting
+
   return (
-    <footer className="footer">
+    <footer
+      className={`footer ${showCoinCursor ? 'footer--coin-cursor' : ''}`}
+      onPointerEnter={(e) => {
+        if (e.pointerType === 'mouse') setCursor({ x: e.clientX, y: e.clientY })
+      }}
+      onPointerMove={(e) => {
+        if (e.pointerType === 'mouse') setCursor({ x: e.clientX, y: e.clientY })
+      }}
+      onPointerLeave={() => {
+        setCursor(null)
+        setSlotHovered(false)
+      }}
+    >
       <span>Designed &amp; built by {PROFILE.name} — {new Date().getFullYear()}</span>
-      <a className="arcade" href="/games/escape-bomb/index.html" title="You found the secret arcade">
-        &gt; insert coin?
-      </a>
+      <button
+        type="button"
+        className={`arcade ${slotHovered ? 'arcade--hot' : ''} ${inserting ? 'arcade--inserting' : ''}`}
+        onClick={handleSlotClick}
+        onPointerEnter={(e) => {
+          if (e.pointerType === 'mouse') setSlotHovered(true)
+        }}
+        onPointerLeave={() => setSlotHovered(false)}
+        title="Insert coin to play Escape Bomb"
+      >
+        <span className="arcade-mini-slot" aria-hidden="true">
+          <span className="arcade-mini-slit" />
+          <AnimatePresence>
+            {inserting && (
+              <motion.span
+                key={`drop-${insertBurst}`}
+                className="arcade-drop-coin"
+                initial={{ y: -44, scale: 1.05, rotateY: 0, rotateX: -12, opacity: 1 }}
+                animate={{
+                  y: [-44, -12, 4],
+                  scale: [1.05, 0.9, 0.65],
+                  rotateY: [0, 78, 86],
+                  rotateX: [-12, 0, 0],
+                  opacity: [1, 1, 0],
+                }}
+                transition={{ duration: 0.48, ease: [0.22, 1, 0.36, 1] }}
+              >
+                <Coin3D size={28} />
+              </motion.span>
+            )}
+          </AnimatePresence>
+          <AnimatePresence>
+            {insertBurst > 0 && inserting && (
+              <span key={`sparks-${insertBurst}`} className="arcade-mini-sparks">
+                {FOOTER_SPARKS.map((s) => (
+                  <motion.span
+                    key={s.id}
+                    className="arcade-spark"
+                    style={{ backgroundColor: s.color }}
+                    initial={{ opacity: 1, x: 0, y: 0, scale: 1 }}
+                    animate={{ opacity: 0, x: s.x, y: s.y, scale: 0.2 }}
+                    transition={{ duration: 0.48, delay: 0.16, ease: 'easeOut' }}
+                  />
+                ))}
+                <motion.span
+                  className="arcade-plus-one"
+                  initial={{ opacity: 0, y: 0 }}
+                  animate={{ opacity: [0, 1, 0], y: -26 }}
+                  transition={{ duration: 0.62, delay: 0.14 }}
+                >
+                  +1 CR
+                </motion.span>
+              </span>
+            )}
+          </AnimatePresence>
+        </span>
+        <span className="arcade-label-text">&gt; insert coin?</span>
+        <span className="arcade-cursor" aria-hidden="true">_</span>
+        {credits > 0 && (
+          <span className="arcade-credit-pill">{String(credits).padStart(2, '0')} CR</span>
+        )}
+      </button>
+
+      {showCoinCursor && cursor && (
+        <div
+          className="footer-coin-cursor"
+          aria-hidden="true"
+          style={{ left: cursor.x, top: cursor.y }}
+        >
+          <motion.div
+            className="footer-coin-rotor"
+            animate={
+              slotHovered
+                ? { scale: 0.94, rotateY: 74, rotateX: 8, rotateZ: -4 }
+                : { scale: 1, rotateY: [0, 360], rotateX: [-14, 10, -14], rotateZ: 0 }
+            }
+            transition={
+              slotHovered
+                ? { type: 'spring', stiffness: 420, damping: 24 }
+                : {
+                    rotateY: { duration: 2.6, repeat: Infinity, ease: 'linear' },
+                    rotateX: { duration: 2.6, repeat: Infinity, ease: 'easeInOut' },
+                    scale: { duration: 0.2 },
+                  }
+            }
+          >
+            <Coin3D size={38} />
+          </motion.div>
+        </div>
+      )}
     </footer>
   )
 }
@@ -200,6 +343,16 @@ export default function App() {
   const [catLogs, setCatLogs] = useState<LogEntry[]>([])
   const [copied, setCopied] = useState(false)
   const [toast, setToast] = useState<string | null>(null)
+  const [arcadeOpen, setArcadeOpen] = useState(false)
+  const [credits, setCredits] = useState<number>(() => {
+    try {
+      const saved = window.localStorage.getItem('adwonghk_arcade_credits')
+      const parsed = saved ? parseInt(saved, 10) : 0
+      return Number.isFinite(parsed) && parsed > 0 ? parsed : 0
+    } catch {
+      return 0
+    }
+  })
 
   const logIdRef = useRef(1000)
   const copyTimerRef = useRef(0)
@@ -254,6 +407,76 @@ export default function App() {
 
   const clearCatLogs = useCallback(() => setCatLogs([]), [])
 
+  useEffect(() => {
+    try {
+      window.localStorage.setItem('adwonghk_arcade_credits', String(credits))
+    } catch {
+      // ignore storage errors
+    }
+  }, [credits])
+
+  const handleInsertCoin = useCallback(() => {
+    setCredits((c) => {
+      const next = c + 1
+      setCatLogs((prev) => [
+        ...prev.slice(-6),
+        { id: logIdRef.current++, text: `[arcade] +1 credit inserted (total: ${next})` },
+      ])
+      if (next === 1) {
+        showToast('[arcade] player 1 ready — press start!')
+      } else if (next === 5) {
+        showToast('[achievement] arcade whale unlocked (5 credits)')
+      }
+      return next
+    })
+  }, [showToast])
+
+  const handleSpendCredit = useCallback(() => {
+    setCredits((c) => Math.max(0, c - 1))
+    setCatLogs((prev) => [
+      ...prev.slice(-6),
+      { id: logIdRef.current++, text: '[arcade] launching escape-bomb (-1 credit)' },
+    ])
+  }, [])
+
+  const handleKonami = useCallback(() => {
+    setCredits((c) => c + 10)
+    setCatLogs((prev) => [
+      ...prev.slice(-6),
+      { id: logIdRef.current++, text: '[secret] konami code accepted (+10 credits)' },
+    ])
+    showToast('[secret] konami code! +10 arcade credits')
+  }, [showToast])
+
+  // Global Konami code listener when arcade modal is closed
+  useEffect(() => {
+    if (arcadeOpen) return
+    const seq = ['ArrowUp', 'ArrowUp', 'ArrowDown', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'ArrowLeft', 'ArrowRight', 'b', 'a']
+    let pos = 0
+
+    const onKey = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement | null
+      if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable)) {
+        return
+      }
+      const key = e.key.length === 1 ? e.key.toLowerCase() : e.key
+      if (key === seq[pos]) {
+        pos += 1
+        if (pos === seq.length) {
+          pos = 0
+          playKonamiSound(false)
+          handleKonami()
+          setArcadeOpen(true)
+        }
+      } else {
+        pos = key === seq[0] ? 1 : 0
+      }
+    }
+
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [arcadeOpen, handleKonami])
+
   return (
     <>
       <div className="stage" aria-hidden="true">
@@ -271,6 +494,7 @@ export default function App() {
         externalLogs={catLogs}
         onCopyEmail={copyEmail}
         onClearExternalLogs={clearCatLogs}
+        onOpenArcade={() => setArcadeOpen(true)}
       />
       <main className="content">
         <Hero onCopyEmail={copyEmail} copied={copied} />
@@ -278,13 +502,25 @@ export default function App() {
         <ProjectsShowcase />
         <Cats onSelectCat={handleSelectCat} onShuffleLog={handleShuffleCats} />
         <Contact onCopyEmail={copyEmail} copied={copied} />
-        <Footer />
+        <Footer
+          credits={credits}
+          arcadeOpen={arcadeOpen}
+          onInsertCoin={handleInsertCoin}
+        />
       </main>
       <CatLightbox
         cats={CATS}
         index={activeCatIndex}
         onClose={() => setActiveCatIndex(null)}
         onChange={setActiveCatIndex}
+      />
+      <ArcadeCoinEgg
+        open={arcadeOpen}
+        credits={credits}
+        onInsertCoin={handleInsertCoin}
+        onSpendCredit={handleSpendCredit}
+        onKonami={handleKonami}
+        onClose={() => setArcadeOpen(false)}
       />
       <AnimatePresence>
         {toast && (

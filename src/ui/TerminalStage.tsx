@@ -8,7 +8,7 @@ export interface LogEntry {
   text: string
 }
 
-const COMMANDS = ['help', 'whoami', 'about', 'exp', 'experience', 'projects', 'ls', 'cats', 'contact', 'email', 'github', 'cat', 'play', 'arcade', 'clear']
+const COMMANDS = ['help', 'whoami', 'about', 'exp', 'experience', 'projects', 'ls', 'cats', 'contact', 'email', 'github', 'cat', 'coin', 'play', 'arcade', 'clear']
 const QUICK_CHIPS = ['help', 'email', 'cat', 'play'] as const
 
 function TerminalWindow({
@@ -16,6 +16,7 @@ function TerminalWindow({
   externalLogs,
   onCopyEmail,
   onClearExternalLogs,
+  onOpenArcade,
   onCloseMobile,
   inputRef,
 }: {
@@ -23,6 +24,7 @@ function TerminalWindow({
   externalLogs: LogEntry[]
   onCopyEmail: () => void
   onClearExternalLogs: () => void
+  onOpenArcade?: () => void
   onCloseMobile?: () => void
   inputRef: React.RefObject<HTMLInputElement>
 }) {
@@ -79,7 +81,7 @@ function TerminalWindow({
         appendLog([
           echo,
           'commands: whoami, exp, projects, cats, contact',
-          'actions : email, github, cat, play, clear',
+          'actions : email, github, cat, coin, play, clear',
         ])
         return
       }
@@ -128,6 +130,12 @@ function TerminalWindow({
         appendLog([echo, `[warn] pid ${pick.pid}: ${pick.status}`])
         return
       }
+      if (cmd === 'coin' || cmd === 'insert coin') {
+        onOpenArcade?.()
+        onCloseMobile?.()
+        appendLog([echo, '[ok] opening coin-op cabinet...'])
+        return
+      }
       if (cmd === 'play' || cmd === 'arcade' || cmd === 'sudo arcade') {
         window.open(`${import.meta.env.BASE_URL}games/escape-bomb/index.html`, '_blank', 'noopener,noreferrer')
         appendLog([echo, '[ok] launching escape-bomb arcade...'])
@@ -136,7 +144,7 @@ function TerminalWindow({
 
       appendLog([echo, `[err] command not found: ${trimmed} — try "help"`])
     },
-    [appendLog, onClearExternalLogs, onCopyEmail, scrollToSection]
+    [appendLog, onClearExternalLogs, onCloseMobile, onCopyEmail, onOpenArcade, scrollToSection]
   )
 
   const handleKeyDown = (e: KeyboardEvent<HTMLInputElement>) => {
@@ -272,12 +280,14 @@ export default function TerminalStage({
   externalLogs,
   onCopyEmail,
   onClearExternalLogs,
+  onOpenArcade,
 }: {
   sceneId: string
   dockHidden?: boolean
   externalLogs: LogEntry[]
   onCopyEmail: () => void
   onClearExternalLogs: () => void
+  onOpenArcade?: () => void
 }) {
   const [mobileOpen, setMobileOpen] = useState(false)
   const desktopInputRef = useRef<HTMLInputElement>(null)
@@ -319,6 +329,7 @@ export default function TerminalStage({
           externalLogs={externalLogs}
           onCopyEmail={onCopyEmail}
           onClearExternalLogs={onClearExternalLogs}
+          onOpenArcade={onOpenArcade}
           inputRef={desktopInputRef}
         />
       </aside>
@@ -354,6 +365,7 @@ export default function TerminalStage({
                 externalLogs={externalLogs}
                 onCopyEmail={onCopyEmail}
                 onClearExternalLogs={onClearExternalLogs}
+                onOpenArcade={onOpenArcade}
                 onCloseMobile={() => setMobileOpen(false)}
                 inputRef={mobileInputRef}
               />
